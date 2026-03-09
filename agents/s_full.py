@@ -46,16 +46,17 @@ import uuid
 from pathlib import Path
 from queue import Queue
 
-from anthropic import Anthropic
 from dotenv import load_dotenv
+from agents.llm import create_client, load_llm_config
 
 load_dotenv(override=True)
-if os.getenv("ANTHROPIC_BASE_URL"):
-    os.environ.pop("ANTHROPIC_AUTH_TOKEN", None)
 
 WORKDIR = Path.cwd()
-client = Anthropic(base_url=os.getenv("ANTHROPIC_BASE_URL"))
-MODEL = os.environ["MODEL_ID"]
+LLM_CONFIG = load_llm_config()
+client = create_client(LLM_CONFIG)
+MODEL = LLM_CONFIG.model
+MAX_TOKENS = LLM_CONFIG.max_tokens
+TEMPERATURE = LLM_CONFIG.temperature
 
 TEAM_DIR = WORKDIR / ".team"
 INBOX_DIR = TEAM_DIR / "inbox"
@@ -180,7 +181,7 @@ def run_subagent(prompt: str, agent_type: str = "Explore") -> str:
     sub_msgs = [{"role": "user", "content": prompt}]
     resp = None
     for _ in range(30):
-        resp = client.messages.create(model=MODEL, messages=sub_msgs, tools=sub_tools, max_tokens=8000)
+        resp = client.messages.create(model=MODEL, messages=sub_msgs, tools=sub_tools, max_tokens=MAX_TOKENS, temperature=TEMPERATURE)
         sub_msgs.append({"role": "assistant", "content": resp.content})
         if resp.stop_reason != "tool_use":
             break
@@ -250,7 +251,8 @@ def auto_compact(messages: list) -> list:
     resp = client.messages.create(
         model=MODEL,
         messages=[{"role": "user", "content": f"Summarize for continuity:\n{conv_text}"}],
-        max_tokens=2000,
+        max_tokens=min(MAX_TOKENS, 2000),
+        temperature=TEMPERATURE,
     )
     summary = resp.content[0].text
     return [
@@ -464,7 +466,7 @@ class TeammateManager:
                 try:
                     response = client.messages.create(
                         model=MODEL, system=sys_prompt, messages=messages,
-                        tools=tools, max_tokens=8000)
+                        tools=tools, max_tokens=MAX_TOKENS, temperature=TEMPERATURE)
                 except Exception:
                     self._set_status(name, "shutdown")
                     return
@@ -671,7 +673,7 @@ def agent_loop(messages: list):
         # LLM call
         response = client.messages.create(
             model=MODEL, system=SYSTEM, messages=messages,
-            tools=TOOLS, max_tokens=8000,
+            tools=TOOLS, max_tokens=MAX_TOKENS, temperature=TEMPERATURE,
         )
         messages.append({"role": "assistant", "content": response.content})
         if response.stop_reason != "tool_use":

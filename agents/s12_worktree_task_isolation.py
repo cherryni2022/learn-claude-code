@@ -37,17 +37,17 @@ import subprocess
 import time
 from pathlib import Path
 
-from anthropic import Anthropic
 from dotenv import load_dotenv
+from agents.llm import create_client, load_llm_config
 
 load_dotenv(override=True)
 
-if os.getenv("ANTHROPIC_BASE_URL"):
-    os.environ.pop("ANTHROPIC_AUTH_TOKEN", None)
-
 WORKDIR = Path.cwd()
-client = Anthropic(base_url=os.getenv("ANTHROPIC_BASE_URL"))
-MODEL = os.environ["MODEL_ID"]
+LLM_CONFIG = load_llm_config()
+client = create_client(LLM_CONFIG)
+MODEL = LLM_CONFIG.model
+MAX_TOKENS = LLM_CONFIG.max_tokens
+TEMPERATURE = LLM_CONFIG.temperature
 
 
 def detect_repo_root(cwd: Path) -> Path | None:
@@ -733,7 +733,8 @@ def agent_loop(messages: list):
             system=SYSTEM,
             messages=messages,
             tools=TOOLS,
-            max_tokens=8000,
+            max_tokens=MAX_TOKENS,
+            temperature=TEMPERATURE,
         )
         messages.append({"role": "assistant", "content": response.content})
         if response.stop_reason != "tool_use":

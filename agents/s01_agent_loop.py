@@ -37,17 +37,16 @@ try:
     readline.parse_and_bind('set enable-meta-keybindings on')
 except ImportError:
     pass
-
-from anthropic import Anthropic
 from dotenv import load_dotenv
+from agents.llm import create_client, load_llm_config
 
 load_dotenv(override=True)
 
-if os.getenv("ANTHROPIC_BASE_URL"):
-    os.environ.pop("ANTHROPIC_AUTH_TOKEN", None)
-
-client = Anthropic(base_url=os.getenv("ANTHROPIC_BASE_URL"))
-MODEL = os.environ["MODEL_ID"]
+LLM_CONFIG = load_llm_config()
+client = create_client(LLM_CONFIG)
+MODEL = LLM_CONFIG.model
+MAX_TOKENS = LLM_CONFIG.max_tokens
+TEMPERATURE = LLM_CONFIG.temperature
 
 SYSTEM = f"You are a coding agent at {os.getcwd()}. Use bash to solve tasks. Act, don't explain."
 
@@ -82,7 +81,7 @@ def agent_loop(messages: list):
     while True:
         response = client.messages.create(
             model=MODEL, system=SYSTEM, messages=messages,
-            tools=TOOLS, max_tokens=8000,
+            tools=TOOLS, max_tokens=MAX_TOKENS, temperature=TEMPERATURE,
         )
         # Append assistant turn
         messages.append({"role": "assistant", "content": response.content})

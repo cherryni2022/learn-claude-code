@@ -40,17 +40,17 @@ import subprocess
 import time
 from pathlib import Path
 
-from anthropic import Anthropic
 from dotenv import load_dotenv
+from agents.llm import create_client, load_llm_config
 
 load_dotenv(override=True)
 
-if os.getenv("ANTHROPIC_BASE_URL"):
-    os.environ.pop("ANTHROPIC_AUTH_TOKEN", None)
-
 WORKDIR = Path.cwd()
-client = Anthropic(base_url=os.getenv("ANTHROPIC_BASE_URL"))
-MODEL = os.environ["MODEL_ID"]
+LLM_CONFIG = load_llm_config()
+client = create_client(LLM_CONFIG)
+MODEL = LLM_CONFIG.model
+MAX_TOKENS = LLM_CONFIG.max_tokens
+TEMPERATURE = LLM_CONFIG.temperature
 
 SYSTEM = f"You are a coding agent at {WORKDIR}. Use tools to solve tasks."
 
@@ -120,7 +120,8 @@ def auto_compact(messages: list, focus: str = "") -> list:
             "1) What was accomplished, 2) Current state, 3) Key decisions made. "
             "Be concise but preserve critical details."
             f"{focus_instruction}\n\n" + conversation_text}],
-        max_tokens=2000,
+        max_tokens=min(MAX_TOKENS, 2000),
+        temperature=TEMPERATURE,
     )
     summary = next((block.text for block in response.content if hasattr(block, "text")), "")
     if not summary:
@@ -212,7 +213,7 @@ def agent_loop(messages: list):
             messages[:] = auto_compact(messages)
         response = client.messages.create(
             model=MODEL, system=SYSTEM, messages=messages,
-            tools=TOOLS, max_tokens=8000,
+            tools=TOOLS, max_tokens=MAX_TOKENS, temperature=TEMPERATURE,
         )
         messages.append({"role": "assistant", "content": response.content})
         if response.stop_reason != "tool_use":

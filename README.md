@@ -357,7 +357,7 @@ Read from s01 through s20 in order. Each chapter assumes you've read the previou
 git clone https://github.com/shareAI-lab/learn-claude-code
 cd learn-claude-code
 pip install -r requirements.txt
-cp .env.example .env   # configure ANTHROPIC_API_KEY
+cp .env.example .env   # Edit .env with your LLM_PROVIDER / LLM_API_KEY / LLM_MODEL (or ANTHROPIC_API_KEY)
 
 python s01_agent_loop/code.py        # Start here -- one loop + bash
 python s08_context_compact/code.py   # Context compaction (complex)

@@ -31,17 +31,17 @@ import os
 import subprocess
 from pathlib import Path
 
-from anthropic import Anthropic
 from dotenv import load_dotenv
+from agents.llm import create_client, load_llm_config
 
 load_dotenv(override=True)
 
-if os.getenv("ANTHROPIC_BASE_URL"):
-    os.environ.pop("ANTHROPIC_AUTH_TOKEN", None)
-
 WORKDIR = Path.cwd()
-client = Anthropic(base_url=os.getenv("ANTHROPIC_BASE_URL"))
-MODEL = os.environ["MODEL_ID"]
+LLM_CONFIG = load_llm_config()
+client = create_client(LLM_CONFIG)
+MODEL = LLM_CONFIG.model
+MAX_TOKENS = LLM_CONFIG.max_tokens
+TEMPERATURE = LLM_CONFIG.temperature
 
 SYSTEM = f"""You are a coding agent at {WORKDIR}.
 Use the todo tool to plan multi-step tasks. Mark in_progress before starting, completed when done.
@@ -167,7 +167,7 @@ def agent_loop(messages: list):
         # Nag reminder is injected below, alongside tool results
         response = client.messages.create(
             model=MODEL, system=SYSTEM, messages=messages,
-            tools=TOOLS, max_tokens=8000,
+            tools=TOOLS, max_tokens=MAX_TOKENS, temperature=TEMPERATURE,
         )
         messages.append({"role": "assistant", "content": response.content})
         if response.stop_reason != "tool_use":
