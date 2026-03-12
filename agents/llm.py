@@ -57,6 +57,9 @@ class _LangfuseObserver:
             if host:
                 kwargs["host"] = host
             self._client = Langfuse(**kwargs)
+            base_url = os.getenv("LANGFUSE_BASE_URL")
+            if base_url:
+                self._client.set_base_url(base_url)
             self._enabled = True
         except Exception:
             self._enabled = False

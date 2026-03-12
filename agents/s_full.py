@@ -47,7 +47,10 @@ from pathlib import Path
 from queue import Queue
 
 from dotenv import load_dotenv
-from agents.llm import create_client, load_llm_config
+try:
+    from agents.llm import create_client, load_llm_config
+except ModuleNotFoundError:
+    from llm import create_client, load_llm_config
 
 load_dotenv(override=True)
 
